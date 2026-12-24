@@ -18,7 +18,7 @@ class Tournament(models.Model):
     registration_url = models.URLField(blank=True)
     poster = models.ImageField(upload_to="tournaments/", blank=True, validators=[validate_academy_image])
     is_cancelled = models.BooleanField(default=False)
-    is_published = models.BooleanField(default=False)
+    is_published = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -11,6 +11,9 @@ export function getCurrentAdmin() {
 export async function loginAdmin(credentials) {
   await bootstrapCsrf()
   await api.post('/auth/login/', credentials)
+  // Django rotates the CSRF cookie during login. Cache the matching token
+  // before any subsequent state-changing request is sent.
+  await bootstrapCsrf()
   return getCurrentAdmin()
 }
 

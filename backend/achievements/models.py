@@ -12,7 +12,7 @@ class Achievement(models.Model):
     achievement_date = models.DateField(null=True, blank=True)
     description = models.TextField(blank=True)
     image = models.ImageField(upload_to="achievements/", blank=True, validators=[validate_academy_image])
-    is_published = models.BooleanField(default=False)
+    is_published = models.BooleanField(default=True)
     sort_order = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

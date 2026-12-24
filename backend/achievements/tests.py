@@ -15,6 +15,7 @@ class AchievementTests(TestCase):
         achievement = Achievement.objects.create(player=self.player, title="Finalist", event_name="Regional Open")
         self.assertEqual(achievement.player, self.player)
         self.assertEqual(achievement.event_name, "Regional Open")
+        self.assertTrue(achievement.is_published)
 
     def test_player_can_have_multiple_achievements(self):
         Achievement.objects.create(player=self.player, title="Finalist")

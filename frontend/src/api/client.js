@@ -20,7 +20,12 @@ export function resolveMediaUrl(value) {
 let csrfToken = null
 
 export async function bootstrapCsrf() {
+  // Clear first so a failed refresh can never leave an expired token in use.
+  csrfToken = null
   const { data } = await api.get('/auth/csrf/')
+  if (typeof data?.csrf_token !== 'string' || !data.csrf_token) {
+    throw new Error('The CSRF endpoint did not return a token.')
+  }
   csrfToken = data.csrf_token
   return csrfToken
 }

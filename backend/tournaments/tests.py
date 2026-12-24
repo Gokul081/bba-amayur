@@ -20,6 +20,7 @@ class TournamentTests(TestCase):
         tournament = self.valid_tournament()
         tournament.save()
         self.assertEqual(tournament.slug, "city-open")
+        self.assertTrue(tournament.is_published)
 
     def test_end_date_cannot_precede_start_date(self):
         tournament = self.valid_tournament(end_date=timezone.localdate() + timedelta(days=2))

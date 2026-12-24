@@ -11,13 +11,28 @@ describe('central admin API service', () => {
     client.bootstrapCsrf.mockResolvedValue('masked-csrf-token')
   })
 
-  it('bootstraps CSRF before staff login and uses the documented auth route', async () => {
-    client.api.post.mockResolvedValue({ data: { detail: 'Signed in.' } })
-    client.api.get.mockResolvedValue({ data: { id: 3, username: 'coach' } })
+  it('refreshes CSRF after successful login before checking the staff session', async () => {
+    const steps = []
+    client.bootstrapCsrf
+      .mockImplementationOnce(async () => { steps.push('csrf-before-login'); return 'pre-login-token' })
+      .mockImplementationOnce(async () => { steps.push('csrf-after-login'); return 'post-login-token' })
+    client.api.post.mockImplementation(async () => { steps.push('login'); return { data: { detail: 'Signed in.' } } })
+    client.api.get.mockImplementation(async () => { steps.push('current-admin'); return { data: { id: 3, username: 'coach' } } })
     await expect(loginAdmin({ username: 'coach', password: 'private' })).resolves.toEqual({ id: 3, username: 'coach' })
-    expect(client.bootstrapCsrf).toHaveBeenCalledOnce()
+    expect(steps).toEqual(['csrf-before-login', 'login', 'csrf-after-login', 'current-admin'])
+    expect(client.bootstrapCsrf).toHaveBeenCalledTimes(2)
     expect(client.api.post).toHaveBeenCalledWith('/auth/login/', { username: 'coach', password: 'private' })
     expect(client.api.get).toHaveBeenCalledWith('/auth/me/')
+  })
+
+  it('does not continue session initialization if the post-login CSRF refresh fails', async () => {
+    client.bootstrapCsrf
+      .mockResolvedValueOnce('pre-login-token')
+      .mockRejectedValueOnce(new Error('CSRF refresh failed'))
+    client.api.post.mockResolvedValue({ data: { detail: 'Signed in.' } })
+    await expect(loginAdmin({ username: 'coach', password: 'private' })).rejects.toThrow('CSRF refresh failed')
+    expect(client.api.post).toHaveBeenCalledOnce()
+    expect(client.api.get).not.toHaveBeenCalled()
   })
 
   it('restores the staff session, logs out using session API routes, and includes files as multipart data', async () => {

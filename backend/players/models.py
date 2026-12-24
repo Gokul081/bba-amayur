@@ -37,7 +37,7 @@ class Player(models.Model):
     profile_image = models.ImageField(upload_to="players/", blank=True, validators=[validate_academy_image])
     biography = models.TextField(blank=True)
     playing_discipline = models.CharField(max_length=12, choices=Discipline.choices, default=Discipline.SINGLES)
-    is_published = models.BooleanField(default=False)
+    is_published = models.BooleanField(default=True)
     sort_order = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

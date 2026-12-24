@@ -16,7 +16,7 @@ const configs = {
       { name: 'profile_image', label: 'Profile photograph', type: 'file', accept: '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp', wide: true },
       { name: 'is_published', label: 'Publicly visible', type: 'checkbox' },
     ],
-    blank: { full_name: '', category_id: '', profile_image: '', is_published: false },
+    blank: { full_name: '', category_id: '', profile_image: '', is_published: true },
     edit: (row) => ({ full_name: row.full_name, category_id: row.category?.id || '', profile_image: row.profile_image || '', is_published: row.is_published }), image: 'profile_image',
     columns: [
       { key: 'profile_image', label: 'Profile', render: (value, row) => <div className="admin-person-cell"><AdminImage src={value} alt="" fallback={<span className="admin-person-placeholder">{row.full_name?.slice(0, 1)}</span>} /><strong>{row.full_name}</strong></div> },

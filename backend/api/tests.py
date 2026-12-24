@@ -336,6 +336,9 @@ class AdminApiTests(APITestCase):
         self.assertEqual(response.status_code, 201, response.data)
         player = Player.objects.get(pk=response.data["id"])
         self.assertEqual(player.playing_discipline, Player.Discipline.SINGLES)
+        self.assertTrue(player.is_published)
+        public_slugs = [item["slug"] for item in APIClient().get("/api/v1/players/").data["results"]]
+        self.assertIn(player.slug, public_slugs)
         player.playing_discipline = Player.Discipline.DOUBLES
         player.save(update_fields=["playing_discipline"])
         update = self.client.patch(f"/api/v1/players/{player.slug}/", {"is_published": True}, format="json")
@@ -352,6 +355,9 @@ class AdminApiTests(APITestCase):
         self.assertIsNone(achievement.player_id)
         self.assertEqual(achievement.title, "County Open")
         self.assertEqual(achievement.description, "Reached the final.")
+        self.assertTrue(achievement.is_published)
+        public_ids = [item["id"] for item in APIClient().get("/api/v1/achievements/").data["results"]]
+        self.assertIn(achievement.pk, public_ids)
 
     def test_tournament_can_be_created_with_name_and_poster_only_and_defaults_public(self):
         with TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
@@ -735,6 +741,42 @@ class SessionAuthenticationApiTests(APITestCase):
         logout_response = client.post("/api/v1/auth/logout/", {}, format="json", HTTP_X_CSRFTOKEN=csrf_token)
         self.assertEqual(logout_response.status_code, 200)
         self.assertEqual(client.get("/api/v1/auth/me/").status_code, 403)
+
+    def test_login_rotates_csrf_and_authenticated_achievement_post_needs_fresh_token(self):
+        user = get_user_model().objects.create_user(
+            username="publishing-staff", password="session-password-123", is_staff=True
+        )
+        user.user_permissions.add(Permission.objects.get(
+            content_type__app_label="achievements", codename="add_achievement"
+        ))
+        client = APIClient(enforce_csrf_checks=True)
+        before_login = client.get("/api/v1/auth/csrf/")
+        self.assertEqual(before_login.status_code, 200)
+        stale_token = json.loads(before_login.content)["csrf_token"]
+
+        login_response = client.post(
+            "/api/v1/auth/login/", {"username": user.username, "password": "session-password-123"},
+            format="json", HTTP_X_CSRFTOKEN=stale_token,
+        )
+        self.assertEqual(login_response.status_code, 200)
+        self.assertEqual(client.get("/api/v1/auth/me/").data["username"], user.username)
+
+        stale_post = client.post(
+            "/api/v1/achievements/", {"event_name": "Stale token"},
+            format="json", HTTP_X_CSRFTOKEN=stale_token,
+        )
+        self.assertEqual(stale_post.status_code, 403)
+
+        refreshed = client.get("/api/v1/auth/csrf/")
+        self.assertEqual(refreshed.status_code, 200)
+        current_token = json.loads(refreshed.content)["csrf_token"]
+        self.assertNotEqual(current_token, stale_token)
+        created = client.post(
+            "/api/v1/achievements/", {"event_name": "Fresh token", "description": "Created after login."},
+            format="json", HTTP_X_CSRFTOKEN=current_token,
+        )
+        self.assertEqual(created.status_code, 201, created.data)
+        self.assertTrue(Achievement.objects.get(pk=created.data["id"]).is_published)
 
     def test_non_staff_cannot_login_as_admin(self):
         get_user_model().objects.create_user(username="member", password="member-password-123", is_staff=False)

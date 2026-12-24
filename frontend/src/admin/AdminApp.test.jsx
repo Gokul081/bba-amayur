@@ -161,6 +161,7 @@ describe('admin content workflows', () => {
     const visitor = userEvent.setup()
     renderAdmin('/admin/players')
     await visitor.click(await screen.findByRole('button', { name: 'Add player' }))
+    expect(screen.getByRole('checkbox')).toBeChecked()
     expect(screen.queryByLabelText(/Playing discipline/i)).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/Biography/i)).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/Sort order/i)).not.toBeInTheDocument()
