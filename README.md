@@ -67,7 +67,37 @@ gunicorn config.wsgi:application --bind 0.0.0.0:8000
 
 `collectstatic` writes assets to `backend/staticfiles/`; WhiteNoise serves them. Configure the frontend build with `VITE_API_BASE_URL=https://<api-host>/api/v1` and configure the static host to rewrite React page routes such as `/players/<slug>` and `/admin/*` to `index.html`. The repository-root `.env` is the Vite env directory, and only `VITE_*` values are exposed to browser code.
 
-Media must use persistent storage that can serve the generated media URLs. The default local `FileSystemStorage` is suitable for development and is not a safe assumption on ephemeral hosting. Set `DJANGO_MEDIA_STORAGE_BACKEND` and any backend-specific credentials/root/URL variables for the chosen persistent storage adapter. HSTS applies for one year; subdomain inclusion and preload are opt-in because every covered subdomain must support HTTPS.
+### Cloudinary production media
+
+The four existing Django image fields continue to use their current model names and `upload_to` folders: `players/`, `achievements/`, `tournaments/`, and `academy/hero/`. Development continues to store uploads in `backend/media/` with Django's `FileSystemStorage`; no Cloudinary variable is needed for local development. Production uses the maintained official Cloudinary Python SDK and a project-owned Django `Storage` adapter. Static files remain on WhiteNoise and are not sent to Cloudinary.
+
+In Render, open the backend web service, select **Environment**, and add `CLOUDINARY_URL` as a secret environment variable using the complete value from **Cloudinary Console → Settings → API Keys**. Save the change so Render restarts the service. Do not commit it, add it to Cloudflare Pages variables, or place it in source code. Production startup checks that it is present and is a Cloudinary credentials URL. Existing field values such as `players/photo.jpg` remain unchanged; the adapter maps them to deterministic Cloudinary public IDs such as `players/photo` and serves secure HTTPS URLs. Keep the existing Django, Neon, host, and HTTPS origin variables configured as before.
+
+#### Migrate existing local media
+
+The command reads only image paths referenced by player, achievement, tournament, and academy settings records. It preserves their relative folders, skips assets that already exist in Cloudinary, never overwrites an existing Cloudinary asset, and never deletes local files. Use the exact database containing the existing records and make sure its corresponding local media files are available under `DJANGO_MEDIA_ROOT` (default: `backend/media/`).
+
+From `backend/`, first review the dry run:
+
+```sh
+python manage.py migrate_local_media_to_cloudinary
+```
+
+It reports files it would upload, missing local files, and invalid references without contacting Cloudinary. After confirming the target database and local media directory, set `CLOUDINARY_URL` in the environment for this command and explicitly execute:
+
+```sh
+python manage.py migrate_local_media_to_cloudinary --execute
+```
+
+For a Neon database, set `DATABASE_URL` to that database and use the production settings environment when running the command. Run it from a machine or Render shell where the original local media files are actually available. The migration command uploads files only; it does not alter database values or remove local media. Rerunning it is safe: already uploaded assets are skipped.
+
+#### Verify and roll back
+
+After upload, inspect public API responses for `profile_image`, `image`, `poster`, and `hero_image`. Non-empty values should be secure `https://res.cloudinary.com/...` URLs, and the images should load in the frontend and admin views. Also submit one replacement image and remove one image through the normal admin workflow to verify upload and deletion operations.
+
+For rollback, keep the local media directory and Cloudinary assets. Revert the production `STORAGES["default"]` backend to Django `FileSystemStorage` only when the original media files are restored at the configured `MEDIA_ROOT`; the database paths are deliberately unchanged and resolve against whichever storage is active. Do not remove Cloudinary assets during rollback.
+
+HSTS applies for one year; subdomain inclusion and preload are opt-in because every covered subdomain must support HTTPS.
 
 For PostgreSQL QA, provide a real `DATABASE_URL` for a newly created disposable database, confirm that both it and Django’s derived `test_<database-name>` database do not already exist, then run `python manage.py migrate` and `python manage.py test`. The test runner creates and removes its test database. Do not point this procedure at a production or other existing database.
 
