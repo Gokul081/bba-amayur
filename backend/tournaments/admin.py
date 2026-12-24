@@ -27,5 +27,5 @@ class TournamentAdmin(admin.ModelAdmin):
     @admin.display(description="Poster")
     def poster_preview(self, obj):
         if obj and obj.poster:
-            return format_html('<img src="{}" alt="" style="max-height:110px;max-width:160px;object-fit:cover;border-radius:6px">', obj.poster.url)
+            return format_html('<img src="{}" alt="" style="max-height:110px;max-width:160px;object-fit:contain;object-position:center;background:#202127;border-radius:0">', obj.poster.url)
         return "—"

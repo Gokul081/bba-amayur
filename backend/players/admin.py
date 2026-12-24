@@ -32,5 +32,5 @@ class PlayerAdmin(admin.ModelAdmin):
     @admin.display(description="Photo")
     def image_preview(self, obj):
         if obj and obj.profile_image:
-            return format_html('<img src="{}" alt="" style="max-height:90px;max-width:120px;object-fit:cover;border-radius:6px">', obj.profile_image.url)
+            return format_html('<img src="{}" alt="" style="max-height:90px;max-width:120px;object-fit:contain;object-position:center;background:#202127;border-radius:0">', obj.profile_image.url)
         return "—"
